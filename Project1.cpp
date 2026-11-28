@@ -77,6 +77,10 @@ struct Company{
 			this->headNode = new Agency(id, name);
 			return;
 		}
+		if(this->findNode(id) != nullptr){
+			cout << "The id is already exist" << endl;
+			return;
+		}
 		Agency* parentNode = this->findNode(parentId);
 		if(parentNode == nullptr){
 			cout << "The parent node is not exist" << endl;
@@ -292,12 +296,12 @@ struct Company{
 	}
 	
 	//Private
-    void printTree(Agency* node, string prefix = "", bool isLeft = true) {
+    void printTree(Agency* node, string prefix, bool isLast, bool isRoot) {
         if (node == nullptr) return;
-        cout << prefix;
 
-        if (prefix != "") {
-            cout << (isLeft ? "|-- " : "\\-- ");
+        //In dau noi: node goc khong co, cac node khac dung |-- hoac \--
+        if (!isRoot) {
+            cout << prefix << (isLast ? "\\-- " : "|-- ");
         }
 
         cout << "[" << node->id << "] "
@@ -305,18 +309,19 @@ struct Company{
              << " (Revenue: " << node->lastRevenue << ")"
              << "\n";
 
+        //Tien to cho cac con: goc khong them, node khac them |   hoac 4 dau cach
         string childPrefix = prefix;
-
-        if (prefix != "") {
-            childPrefix += (isLeft ? "|   " : "    ");
+        if (!isRoot) {
+            childPrefix += (isLast ? "    " : "|   ");
         }
 
         if (node->leftChild != nullptr) {
-            printTree(node->leftChild, childPrefix, true);
+            //leftChild la con cuoi neu khong co rightChild
+            printTree(node->leftChild, childPrefix, node->rightChild == nullptr, false);
         }
 
         if (node->rightChild != nullptr) {
-            printTree(node->rightChild, childPrefix, false);
+            printTree(node->rightChild, childPrefix, true, false);
         }
     }
 
@@ -325,7 +330,7 @@ struct Company{
             cout << "Company is empty" << endl;
             return;
         }
-        printTree(this->headNode, "", true);
+        printTree(this->headNode, "", true, true);
     }
 };
 
