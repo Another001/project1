@@ -10,7 +10,8 @@ using namespace std;
 struct Agency{
 	int id;
 	string name;
-	long long lastRevenue;
+	long long sales;
+	long long commission;
 	Agency* leftChild;
 	Agency* rightChild;
 	Agency* parent;
@@ -18,7 +19,8 @@ struct Agency{
 	Agency(int id, string name){
 		this->id = id;
 		this->name = name;
-		this->lastRevenue = 0;
+		this->sales = 0;
+		this->commission = 0;
 		this->leftChild = nullptr;
 		this->rightChild = nullptr;
 		this->parent = nullptr;
@@ -33,7 +35,7 @@ struct Agency{
 	         << parentId << "|"
 	         << leftId << "|"
 	         << rightId << "|"
-	         << this->lastRevenue << "\n";
+	         << this->sales << "\n";
 	}
 };
 
@@ -51,7 +53,6 @@ struct Company{
 	
 	Agency* findNode(int id){
 		if(headNode == nullptr){
-			cout << "The id is not exist" << endl;
 			return nullptr;
 		}
 		stack<Agency*> st;
@@ -96,10 +97,42 @@ struct Company{
 			parentNode->rightChild->parent = parentNode;
 			return;
 		}
-		Agency* tempNode = parentNode->leftChild->lastRevenue > parentNode->rightChild->lastRevenue
+		Agency* tempNode = parentNode->leftChild->sales > parentNode->rightChild->sales
 						   ? parentNode->leftChild
 						   : parentNode->rightChild;
 		addNode(id, name, tempNode->id);
+	}
+	
+	//Dat lai tien hang ban duoc cho 1 node (ghi de, khong cong don)
+	bool addSales(int id, long long amount){
+		Agency* node = this->findNode(id);
+		if(node == nullptr){
+			return false;
+		}
+		node->sales = amount;
+		this->calcCommission();
+		return true;
+	}
+	
+	//Tinh hoa hong 1 node: commission = 10% * tong(sales + commission) cua cac con
+	long long calcCommissionNode(Agency* node){
+		if(node == nullptr) return 0;
+		long long sum = 0;
+		if(node->leftChild != nullptr){
+			calcCommissionNode(node->leftChild);
+			sum += node->leftChild->sales + node->leftChild->commission;
+		}
+		if(node->rightChild != nullptr){
+			calcCommissionNode(node->rightChild);
+			sum += node->rightChild->sales + node->rightChild->commission;
+		}
+		node->commission = sum / 10;
+		return node->commission;
+	}
+	
+	//Tinh lai hoa hong cho toan bo cay
+	void calcCommission(){
+		calcCommissionNode(this->headNode);
 	}
 	
 	void removeNode(int id, Agency* removeNode){
@@ -170,7 +203,8 @@ struct Company{
 		//If delNode has fully children
 		else{
 			//This is childNode will become the new delNode
-			Agency* newNode = delNode->leftChild->lastRevenue > delNode->rightChild->lastRevenue
+			Agency* newNode = (delNode->leftChild->sales + delNode->leftChild->commission)
+							  > (delNode->rightChild->sales + delNode->rightChild->commission)
 							  ? delNode->leftChild
 							  : delNode->rightChild;
 			//Copy the information the childNode to the removeNode
@@ -233,7 +267,7 @@ struct Company{
 		struct Record{
 			int id, parentId, leftId, rightId;
 			string name;
-			long long lastRevenue;
+			long long sales;
 		};
 		map<int, Record> records;
 		
@@ -252,7 +286,7 @@ struct Company{
 				getline(ss, field, '|');  r.parentId = stoi(field);
 				getline(ss, field, '|');  r.leftId = stoi(field);
 				getline(ss, field, '|');  r.rightId = stoi(field);
-				getline(ss, field, '|');  r.lastRevenue = stoll(field);
+				getline(ss, field, '|');  r.sales = stoll(field);
 				records[r.id] = r;
 			}
 			catch(...){
@@ -269,7 +303,7 @@ struct Company{
 		map<int, Agency*> nodes;
 		for(auto& p : records){
 			Agency* node = new Agency(p.second.id, p.second.name);
-			node->lastRevenue = p.second.lastRevenue;
+			node->sales = p.second.sales;
 			nodes[p.second.id] = node;
 		}
 		
@@ -306,7 +340,8 @@ struct Company{
 
         cout << "[" << node->id << "] "
              << node->name
-             << " (Revenue: " << node->lastRevenue << ")"
+             << " (Sales: " << node->sales
+             << ", Commission: " << node->commission << ")"
              << "\n";
 
         //Tien to cho cac con: goc khong them, node khac them |   hoac 4 dau cach
@@ -353,6 +388,7 @@ int main(){
 			cout << "  saveCompany                     - luu du lieu ra data.txt" << endl;
 			cout << "  printCompany                    - in toan bo cay" << endl;
 			cout << "  addCompany <id> <parentId> <name> - them agency" << endl;
+			cout << "  addSales <id> <amount>          - dat tien hang ban duoc (ghi de)" << endl;
 			cout << "  removeCompany <id>              - xoa agency" << endl;
 			cout << "  findCompany <id>                - tim agency theo id" << endl;
 			cout << "  exit                            - thoat chuong trinh" << endl;
@@ -373,6 +409,45 @@ int main(){
 			getline(cin >> ws, name);
 			company.addNode(id, name, parentId);
 		}
+		else if(command == "addSales"){
+			string idStr, amountStr;
+			cin >> idStr >> amountStr;
+
+			int id = 0;
+			long long amount = 0;
+			bool ok = true;
+			try{
+				size_t posId = 0;
+				id = stoi(idStr, &posId);
+				if(posId != idStr.size()) ok = false;
+			}
+			catch(...){
+				ok = false;
+			}
+			try{
+				size_t posAmt = 0;
+				amount = stoll(amountStr, &posAmt);
+				if(posAmt != amountStr.size()) ok = false;
+			}
+			catch(...){
+				ok = false;
+			}
+
+			if(!ok){
+				cout << "Invalid input (id, amount must be integers)" << endl;
+			}
+			else if(amount < 0){
+				cout << "Amount must be >= 0" << endl;
+			}
+			else if(!company.addSales(id, amount)){
+				cout << "The id is not exist" << endl;
+			}
+			else{
+				Agency* node = company.findNode(id);
+				cout << "[" << node->id << "] " << node->name
+				     << ": sales = " << node->sales << endl;
+			}
+		}
 		else if(command == "removeCompany"){
 			int id;
 			cin >> id;
@@ -384,7 +459,8 @@ int main(){
 			Agency* node = company.findNode(id);
 			if(node != nullptr){
 				cout << "[" << node->id << "] " << node->name
-				     << " (Revenue: " << node->lastRevenue << ")" << endl;
+				     << " (Sales: " << node->sales
+				     << ", Commission: " << node->commission << ")" << endl;
 			}
 			else{
 				cout << "The id is not exist" << endl;

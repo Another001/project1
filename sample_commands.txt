@@ -1,0 +1,10 @@
+loadCompany
+printCompany
+addSales 3 5000
+addSales 2 10000
+addSales 4 20000
+printCompany
+addSales 3 7000
+printCompany
+findCompany 3
+exit
