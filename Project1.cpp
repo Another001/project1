@@ -69,6 +69,7 @@ struct Company{
 				st.push(tempNode->rightChild);
 			}
 		}
+		return nullptr;
 	}
 	
 	void addNode(int id, string name, int parentId){
@@ -83,10 +84,12 @@ struct Company{
 		}
 		if(parentNode->leftChild == nullptr){
 			parentNode->leftChild = new Agency(id, name);
+			parentNode->leftChild->parent = parentNode;
 			return;
 		}
 		if(parentNode->rightChild == nullptr){
 			parentNode->rightChild = new Agency(id, name);
+			parentNode->rightChild->parent = parentNode;
 			return;
 		}
 		Agency* tempNode = parentNode->leftChild->lastRevenue > parentNode->rightChild->lastRevenue
@@ -110,13 +113,13 @@ struct Company{
 			Agency* parentNode = delNode->parent;
 			//If this node is headNode
 			if(parentNode == nullptr){
-				this->headNode == nullptr;
+				this->headNode = nullptr;
 			}
 			else if(parentNode->leftChild == delNode){
-				parentNode->leftChild == nullptr;
+				parentNode->leftChild = nullptr;
 			}
 			else if(parentNode->rightChild == delNode){
-				parentNode->rightChild == nullptr;
+				parentNode->rightChild = nullptr;
 			}
 			delete delNode;
 			return;
@@ -128,6 +131,7 @@ struct Company{
 			if(parentNode == nullptr){
 				//Assign rightChild to headNode
 				this->headNode = delNode->rightChild;
+				this->headNode->parent = nullptr;
 			}
 			else if(parentNode->leftChild == delNode){
 				parentNode->leftChild = delNode->rightChild;
@@ -145,10 +149,11 @@ struct Company{
 			Agency* parentNode = delNode->parent;
 			//If this node is headNode
 			if(parentNode == nullptr){
-				this->headNode == delNode->leftChild;
+				this->headNode = delNode->leftChild;
+				this->headNode->parent = nullptr;
 			}
 			else if(parentNode->leftChild == delNode){
-				parentNode->leftChild == delNode->leftChild;
+				parentNode->leftChild = delNode->leftChild;
 				delNode->leftChild->parent = parentNode;
 			}
 			else if(parentNode->rightChild == delNode){
@@ -160,7 +165,6 @@ struct Company{
 		}
 		//If delNode has fully children
 		else{
-			Agency* parentNode = delNode->parent;
 			//This is childNode will become the new delNode
 			Agency* newNode = delNode->leftChild->lastRevenue > delNode->rightChild->lastRevenue
 							  ? delNode->leftChild
@@ -181,7 +185,9 @@ struct Company{
 	    }
 	    if(this->headNode == nullptr){
 	    	return;
-		}
+	    }
+		
+		this->headNode->saveNode(file);
 		
 		stack<Agency*> st;
 		st.push(this->headNode);
@@ -201,6 +207,88 @@ struct Company{
 			}
 		}
 	    file.close();
+	}
+	
+	//Giai phong toan bo cay (dung truoc khi nap cay moi)
+	void freeTree(Agency* node){
+		if(node == nullptr) return;
+		freeTree(node->leftChild);
+		freeTree(node->rightChild);
+		delete node;
+	}
+	
+	//Doc du lieu tu file, thay the toan bo cay hien tai
+	void loadCompany(string fileName = "data.txt"){
+		ifstream file(fileName);
+		if(!file.is_open()){
+			cout << "Cannot open file" << endl;
+			return;
+		}
+		
+		//Luu tam tung dong doc duoc theo id
+		struct Record{
+			int id, parentId, leftId, rightId;
+			string name;
+			long long lastRevenue;
+		};
+		map<int, Record> records;
+		
+		string line;
+		while(getline(file, line)){
+			//Bo ky tu '\r' cua file Windows
+			if(!line.empty() && line.back() == '\r') line.pop_back();
+			if(line.empty()) continue;
+			
+			try{
+				stringstream ss(line);
+				string field;
+				Record r;
+				getline(ss, field, '|');  r.id = stoi(field);
+				getline(ss, r.name, '|');
+				getline(ss, field, '|');  r.parentId = stoi(field);
+				getline(ss, field, '|');  r.leftId = stoi(field);
+				getline(ss, field, '|');  r.rightId = stoi(field);
+				getline(ss, field, '|');  r.lastRevenue = stoll(field);
+				records[r.id] = r;
+			}
+			catch(...){
+				cout << "Bo qua dong sai dinh dang: " << line << endl;
+			}
+		}
+		file.close();
+		
+		//Xoa cay cu truoc khi nap
+		freeTree(this->headNode);
+		this->headNode = nullptr;
+		
+		//Luot 1: tao tat ca cac node
+		map<int, Agency*> nodes;
+		for(auto& p : records){
+			Agency* node = new Agency(p.second.id, p.second.name);
+			node->lastRevenue = p.second.lastRevenue;
+			nodes[p.second.id] = node;
+		}
+		
+		//Luot 2: noi cac con tro cha/con theo id
+		for(auto& p : records){
+			Agency* node = nodes[p.second.id];
+			if(p.second.leftId  != -1) node->leftChild  = nodes[p.second.leftId];
+			if(p.second.rightId != -1) node->rightChild = nodes[p.second.rightId];
+			if(p.second.parentId != -1) node->parent    = nodes[p.second.parentId];
+		}
+		
+		//Xac dinh node goc: node khong bi node nao tro toi lam con
+		map<int, bool> isChild;
+		for(auto& p : records){
+			if(p.second.leftId  != -1) isChild[p.second.leftId]  = true;
+			if(p.second.rightId != -1) isChild[p.second.rightId] = true;
+		}
+		for(auto& p : records){
+			if(!isChild[p.second.id]){
+				this->headNode = nodes[p.second.id];
+				break;
+			}
+		}
 	}
 	
 	//Private
@@ -242,7 +330,65 @@ struct Company{
 };
 
 int main(){
+	Company company;
 	string command;
+	
+	while(true){
+		cout << "> ";
+		if(!(cin >> command)){
+			break;
+		}
+		
+		if(command == "exit"){
+			break;
+		}
+		else if(command == "help"){
+			cout << "Commands:" << endl;
+			cout << "  loadCompany                     - doc du lieu tu data.txt" << endl;
+			cout << "  saveCompany                     - luu du lieu ra data.txt" << endl;
+			cout << "  printCompany                    - in toan bo cay" << endl;
+			cout << "  addCompany <id> <parentId> <name> - them agency" << endl;
+			cout << "  removeCompany <id>              - xoa agency" << endl;
+			cout << "  findCompany <id>                - tim agency theo id" << endl;
+			cout << "  exit                            - thoat chuong trinh" << endl;
+		}
+		else if(command == "loadCompany"){
+			company.loadCompany();
+		}
+		else if(command == "saveCompany"){
+			company.saveCompany();
+		}
+		else if(command == "printCompany"){
+			company.printTree();
+		}
+		else if(command == "addCompany"){
+			int id, parentId;
+			cin >> id >> parentId;
+			string name;
+			getline(cin >> ws, name);
+			company.addNode(id, name, parentId);
+		}
+		else if(command == "removeCompany"){
+			int id;
+			cin >> id;
+			company.removeNode(id, nullptr);
+		}
+		else if(command == "findCompany"){
+			int id;
+			cin >> id;
+			Agency* node = company.findNode(id);
+			if(node != nullptr){
+				cout << "[" << node->id << "] " << node->name
+				     << " (Revenue: " << node->lastRevenue << ")" << endl;
+			}
+			else{
+				cout << "The id is not exist" << endl;
+			}
+		}
+		else{
+			cout << "Unknown command, type 'help' for the list" << endl;
+		}
+	}
 	
 	return 0;
 }
