@@ -97,13 +97,13 @@ struct Company{
 			parentNode->rightChild->parent = parentNode;
 			return;
 		}
-		Agency* tempNode = parentNode->leftChild->sales > parentNode->rightChild->sales
+		Agency* tempNode = parentNode->leftChild->sales + parentNode->leftChild->commission > parentNode->rightChild->sales + parentNode->rightChild->commission
 						   ? parentNode->leftChild
 						   : parentNode->rightChild;
 		addNode(id, name, tempNode->id);
 	}
 	
-	//Dat lai tien hang ban duoc cho 1 node (ghi de, khong cong don)
+	//Add sales for agency
 	bool addSales(int id, long long amount){
 		Agency* node = this->findNode(id);
 		if(node == nullptr){
@@ -114,23 +114,38 @@ struct Company{
 		return true;
 	}
 	
-	//Tinh hoa hong 1 node: commission = 10% * tong(sales + commission) cua cac con
+	//Calculate commission
 	long long calcCommissionNode(Agency* node){
 		if(node == nullptr) return 0;
-		long long sum = 0;
+		long long leftCommission = 0;
+		long long rightCommission = 0;
 		if(node->leftChild != nullptr){
 			calcCommissionNode(node->leftChild);
-			sum += node->leftChild->sales + node->leftChild->commission;
+			leftCommission = node->leftChild->sales + node->leftChild->commission;
 		}
 		if(node->rightChild != nullptr){
 			calcCommissionNode(node->rightChild);
-			sum += node->rightChild->sales + node->rightChild->commission;
+			rightCommission = node->rightChild->sales + node->rightChild->commission;
 		}
-		node->commission = sum / 10;
+		if(node->leftChild != nullptr && node->rightChild != nullptr){
+			long long mx = max(leftCommission, rightCommission);
+			long long mn = min(leftCommission, rightCommission);
+			//Lech: nhanh yeu < 90% nhanh manh (mn*10 < mx*9) => chi an hoa hong nhanh yeu
+			if(mx * 9 > mn * 10){
+				node->commission = mn / 10;
+			}
+			else{
+				node->commission = (leftCommission + rightCommission) / 10;
+			}
+		}
+		else{
+			//Chi co 1 nhanh (hoac la) => an 10% nhanh do
+			node->commission = (leftCommission + rightCommission) / 10;
+		}
 		return node->commission;
 	}
 	
-	//Tinh lai hoa hong cho toan bo cay
+	//Calculate in Company
 	void calcCommission(){
 		calcCommissionNode(this->headNode);
 	}
@@ -247,7 +262,6 @@ struct Company{
 	    file.close();
 	}
 	
-	//Giai phong toan bo cay (dung truoc khi nap cay moi)
 	void freeTree(Agency* node){
 		if(node == nullptr) return;
 		freeTree(node->leftChild);
@@ -255,7 +269,7 @@ struct Company{
 		delete node;
 	}
 	
-	//Doc du lieu tu file, thay the toan bo cay hien tai
+	//Read data from file .txt
 	void loadCompany(string fileName = "data.txt"){
 		ifstream file(fileName);
 		if(!file.is_open()){
@@ -290,16 +304,15 @@ struct Company{
 				records[r.id] = r;
 			}
 			catch(...){
-				cout << "Bo qua dong sai dinh dang: " << line << endl;
+				cout << "Skip this line: " << line << endl;
 			}
 		}
 		file.close();
-		
-		//Xoa cay cu truoc khi nap
+
 		freeTree(this->headNode);
 		this->headNode = nullptr;
 		
-		//Luot 1: tao tat ca cac node
+		//Phase 1: Create node
 		map<int, Agency*> nodes;
 		for(auto& p : records){
 			Agency* node = new Agency(p.second.id, p.second.name);
@@ -307,7 +320,7 @@ struct Company{
 			nodes[p.second.id] = node;
 		}
 		
-		//Luot 2: noi cac con tro cha/con theo id
+		//Phase 2: Assign childNode, parent
 		for(auto& p : records){
 			Agency* node = nodes[p.second.id];
 			if(p.second.leftId  != -1) node->leftChild  = nodes[p.second.leftId];
@@ -315,7 +328,7 @@ struct Company{
 			if(p.second.parentId != -1) node->parent    = nodes[p.second.parentId];
 		}
 		
-		//Xac dinh node goc: node khong bi node nao tro toi lam con
+		//Phase 3: Find headNode
 		map<int, bool> isChild;
 		for(auto& p : records){
 			if(p.second.leftId  != -1) isChild[p.second.leftId]  = true;
@@ -327,6 +340,7 @@ struct Company{
 				break;
 			}
 		}
+		this->calcCommission();
 	}
 	
 	//Private
